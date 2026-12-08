@@ -171,7 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Database Schema & Version Control
-const DB_VERSION = "8.0_VERIFIED_PACK_IMAGES";
+const DB_VERSION = "9.0_WATERMARK_FREE_AROGGA";
 
 // Load or initialize local storage
 function initData() {
@@ -968,7 +968,7 @@ function renderProducts() {
 
     // Product Visual (Real Photo or 3D Pharmaceutical Packaging with Company Branding)
     const productVisual = product.imageUrl 
-      ? `<img src="${product.imageUrl}" alt="${product.brandName}" loading="lazy" decoding="async" class="w-full h-full object-contain p-2 rounded-xl transition-transform duration-300 group-hover:scale-105" onerror="this.onerror=null; this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />`
+      ? `<img src="${product.imageUrl}" alt="${product.brandName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-contain p-2 rounded-xl transition-transform duration-300 group-hover:scale-105" onerror="this.onerror=null; this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />`
       : getPhotorealisticPack(product);
 
     return `
@@ -1939,7 +1939,7 @@ function openQuickView(productId) {
         <div class="bg-gradient-to-br from-teal-50/50 to-slate-100 rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center border border-slate-200/60">
           <div class="w-full h-40 sm:h-48 flex items-center justify-center">
             ${product.imageUrl 
-              ? `<img src="${product.imageUrl}" alt="${product.brandName}" class="max-h-full max-w-full object-contain p-2 rounded-xl" onerror="this.onerror=null; this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />` 
+              ? `<img src="${product.imageUrl}" alt="${product.brandName}" referrerpolicy="no-referrer" class="max-h-full max-w-full object-contain p-2 rounded-xl" onerror="this.onerror=null; this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />` 
               : getPhotorealisticPack(product)}
           </div>
           <div class="mt-3 sm:mt-4 flex flex-wrap gap-2 justify-center items-center">
