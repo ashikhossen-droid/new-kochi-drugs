@@ -1520,91 +1520,43 @@
           <p>• সাধারণ কোনো ভিজিটর পাসওয়ার্ড ছাড়া কখনোই এই প্যানেলে প্রবেশ করতে পারবে না।</p>
         </div>
 
-        <!-- Google Firebase Cloud Firestore Control Card -->
-        <div class="bg-gradient-to-br from-indigo-50/70 via-slate-50 to-teal-50/50 border border-indigo-200/80 rounded-3xl p-5 max-w-lg mx-auto shadow-sm">
-          <div class="flex items-center justify-between mb-4 pb-3 border-b border-indigo-100">
+        <!-- Cloudflare D1 Serverless SQL Database Control Card -->
+        <div class="bg-slate-50 border border-slate-200 rounded-3xl p-5 max-w-lg mx-auto shadow-sm">
+          <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-200">
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-xl shadow-sm">
-                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 00-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
+              <div class="w-10 h-10 rounded-2xl bg-teal-700 text-white flex items-center justify-center shadow-sm">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
               </div>
               <div>
-                <h4 class="font-bold text-slate-800 text-sm">Google Firebase ক্লাউড ডাটাবেজ</h4>
-                <p class="text-xs text-slate-500">অনলাইন অর্ডার ও ইনভেন্টরি রিয়েল-টাইম সিঙ্ক</p>
+                <h4 class="font-bold text-slate-800 text-sm">Cloudflare D1 ক্লাউড ডাটাবেজ</h4>
+                <p class="text-xs text-slate-500">সার্ভারলেস SQL • অনলাইন অর্ডার ও ইনভেন্টরি সিঙ্ক</p>
               </div>
             </div>
             <!-- Status Badge -->
             <span id="firebaseStatusBadge" class="text-[10px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 bg-amber-50 text-amber-700 border-amber-200">
-              <span id="firebaseStatusDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+              <span id="firebaseStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
               <span id="firebaseStatusText">যাচাই হচ্ছে...</span>
             </span>
           </div>
 
-          <p class="text-xs text-slate-600 leading-relaxed mb-3">
-            ঈশ্বরদী, পাবনা বা সারা দেশের যেকোনো কাস্টমার তাদের মোবাইল থেকে অর্ডার দিলে তা সরাসরি এই অ্যাডমিন প্যানেলে রিয়েল-টাইমে চলে আসবে এবং সাথে সাথে অ্যালার্ম বেল বেজে উঠবে।
+          <p class="text-xs text-slate-600 leading-relaxed mb-4">
+            ঈশ্বরদী, পাবনা বা সারা দেশের যেকোনো কাস্টমার তাদের মোবাইল থেকে অর্ডার দিলে তা সরাসরি Cloudflare D1 ডাটাবেজে সংরক্ষিত হয়ে এই অ্যাডমিন প্যানেলে চলে আসবে এবং সাথে সাথে অ্যালার্ম বেল বেজে উঠবে।
           </p>
 
           <!-- Quick Test & Action Row -->
-          <div class="flex items-center gap-2 mb-4">
+          <div class="flex items-center gap-2">
             <button 
               type="button" 
               onclick="playOrderNotificationChime(); showToast('টেস্ট অর্ডার অ্যালার্ম সাউন্ড বাজানো হয়েছে!', 'success');"
-              class="flex-1 py-2 px-3 bg-white hover:bg-slate-50 text-indigo-700 font-bold text-xs rounded-xl border border-indigo-200 shadow-2xs transition flex items-center justify-center gap-1.5">
-              <span class="flex items-center gap-1.5"><svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>নোটিফিকেশন অ্যালার্ম টেস্ট</span>
+              class="flex-1 min-h-[44px] py-2 px-3 bg-white hover:bg-slate-100 text-teal-800 font-bold text-xs rounded-xl border border-slate-300 shadow-2xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <span class="flex items-center gap-1.5"><svg class="w-4 h-4 text-teal-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>নোটিফিকেশন অ্যালার্ম টেস্ট</span>
             </button>
             <button 
               type="button" 
               onclick="testFirebaseCloudSync()"
-              class="flex-1 py-2 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+              class="flex-1 min-h-[44px] py-2 px-3 bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
               <span class="flex items-center gap-1.5"><svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>সংযোগ যাচাই করুন</span>
             </button>
-          </div>
-
-          <!-- Configuration Toggle / Form -->
-          <div class="bg-white/80 rounded-2xl p-3.5 border border-indigo-100 space-y-2.5 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-700 flex items-center gap-1">
-                <span class="flex items-center gap-1.5"><svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>ফায়ারবেস কনফিগারেশন সেটআপ:</span>
-              </span>
-              <button 
-                type="button" 
-                onclick="toggleFirebaseHelp()" 
-                class="text-[11px] text-indigo-600 hover:underline font-semibold">
-                গাইড ও সাহায্য (?)
-              </button>
-            </div>
-
-            <!-- Help Guide Accordion -->
-            <div id="firebaseHelpBox" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 text-[11px] text-slate-700 space-y-1.5">
-              <strong class="block text-indigo-900 font-bold">বিনামূল্যে ২ মিনিটে Firebase প্রজেক্ট তৈরি করার নিয়ম:</strong>
-              <p>১. <a href="https://console.firebase.google.com" target="_blank" class="text-indigo-600 font-bold underline">console.firebase.google.com</a>-এ গিয়ে আপনার জিমেইল দিয়ে লগইন করুন।</p>
-              <p>২. <strong>"Add project"</strong>-এ ক্লিক করে প্রজেক্টের নাম দিন (যেমন: <code>new-kochi-drugs</code>)।</p>
-              <p>৩. বাম মেনুর <strong>Build &gt; Firestore Database</strong>-এ গিয়ে <strong>"Create database"</strong>-এ ক্লিক করে <strong>Test mode</strong> সিলেক্ট করুন।</p>
-              <p>৪. <strong>Project settings &gt; General</strong>-এর নিচে থাকা ওয়েব আইকনে <code>(&lt;/&gt;)</code> ক্লিক করে প্রাপ্ত <code>firebaseConfig</code> কোডটি কপি করে নিচের বক্সে পেস্ট করে সেভ করুন।</p>
-            </div>
-
-            <div>
-              <label for="firebaseConfigInput" class="block font-semibold text-slate-600 mb-1">Firebase Config (JSON বা অবজেক্ট পেস্ট করুন):</label>
-              <textarea 
-                id="firebaseConfigInput" 
-                rows="3" 
-                placeholder='{"apiKey": "...", "projectId": "...", "storageBucket": "..."}'
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 font-mono text-[10px] outline-none resize-none"></textarea>
-            </div>
-
-            <div class="flex items-center gap-2 pt-1">
-              <button 
-                type="button" 
-                onclick="saveCustomFirebaseConfigUI()" 
-                class="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-1">
-                <span class="flex items-center gap-1.5"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>ক্লাউড ডাটাবেজ সংরক্ষণ ও সংযোগ</span>
-              </button>
-              <button 
-                type="button" 
-                onclick="resetFirebaseConfigUI()" 
-                class="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition text-[11px]">
-                রিসেট
-              </button>
-            </div>
           </div>
         </div>
       </div>
@@ -1974,12 +1926,7 @@
   <!-- ================= TOAST NOTIFICATION CONTAINER ================= -->
   <div id="toastContainer" role="status" aria-live="polite" aria-atomic="true" class="fixed bottom-24 sm:bottom-6 left-4 sm:left-6 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
 
-  <!-- Google Firebase Cloud SDKs (v10.8.0 Compat Mode for Real-time Cloud Sync) -->
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js"></script>
-  
-  <!-- JavaScript Files -->
+  <!-- JavaScript Files (Cloudflare D1 Sync Built-in) -->
   <script src="js/data.js"></script>
   <script src="js/app.js"></script>
 

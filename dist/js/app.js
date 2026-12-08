@@ -1811,19 +1811,18 @@ function handleCheckoutFormSubmit(e) {
   saveOrdersToStorage();
   updateAdminOrdersBadge();
 
-  // Cloud Firestore Real-time Sync (Send order to Shop Owner's Admin Panel)
-  if (window.firebaseDB) {
-    try {
-      window.firebaseDB.collection("orders").doc(order.id).set(order)
-        .then(() => {
-          console.log("✅ Order synced to Cloud Firestore:", order.id);
-        })
-        .catch(err => {
-          console.warn("⚠️ Cloud order sync warning:", err);
-        });
-    } catch (e) {
-      console.warn("⚠️ Firebase push error:", e);
-    }
+  // Cloudflare D1 Cloud Sync (Send order to Shop Owner's Admin Panel)
+  if (window.location.protocol !== "file:") {
+    fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(order)
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.ok) console.log("Order synced to Cloudflare D1:", order.id);
+      })
+      .catch(err => console.warn("Cloudflare D1 order sync warning:", err));
   }
 
   // Reset prescription upload preview
@@ -2952,13 +2951,18 @@ function handleSaveProductEdit(e) {
   // Persist locally
   saveProductsToStorage();
 
-  // Cloud Firestore Sync for Product Customization
-  if (window.firebaseDB) {
-    try {
-      window.firebaseDB.collection("custom_products").doc(productId).set(STATE.products[pIndex])
-        .then(() => console.log("✅ Cloud synced edited product:", productId))
-        .catch(err => console.warn("Cloud product sync warn:", err));
-    } catch (e) {}
+  // Cloudflare D1 Sync for Product Customization
+  if (window.location.protocol !== "file:") {
+    fetch("/api/products", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: productId, product: STATE.products[pIndex] })
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.ok) console.log("Cloudflare D1 synced edited product:", productId);
+      })
+      .catch(err => console.warn("Cloudflare D1 product sync warn:", err));
   }
 
   // Re-render
@@ -3355,14 +3359,13 @@ function updateOrderStatus(orderId, newStatus) {
   renderAdminOrdersTable();
   updateAdminOrdersBadge();
 
-  // Cloud Firestore Status Update
-  if (window.firebaseDB) {
-    try {
-      window.firebaseDB.collection("orders").doc(orderId).update({
-        status: order.status,
-        statusCode: order.statusCode
-      }).catch(err => console.warn("Firestore order status update warn:", err));
-    } catch (e) {}
+  // Cloudflare D1 Order Status Update
+  if (window.location.protocol !== "file:") {
+    fetch("/api/orders", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: orderId, status: order.status, statusCode: order.statusCode })
+    }).catch(err => console.warn("D1 order status update warn:", err));
   }
 }
 
@@ -3379,12 +3382,10 @@ function deleteAdminOrder(orderId) {
     renderAdminOrdersTable();
     updateAdminOrdersBadge();
 
-    // Cloud Firestore Order Deletion
-    if (window.firebaseDB) {
-      try {
-        window.firebaseDB.collection("orders").doc(orderId).delete()
-          .catch(err => console.warn("Firestore delete order warn:", err));
-      } catch (e) {}
+    // Cloudflare D1 Order Deletion
+    if (window.location.protocol !== "file:") {
+      fetch(`/api/orders?id=${encodeURIComponent(orderId)}`, { method: "DELETE" })
+        .catch(err => console.warn("D1 delete order warn:", err));
     }
     showToast(`অর্ডার ${orderId} তালিকা থেকে চিরতরে মুছে ফেলা হয়েছে!`, "info");
   }
@@ -3576,7 +3577,12 @@ function showToast(message, type = "info") {
   }, 3500);
 }
 
-// ================= GOOGLE FIREBASE CLOUD REAL-TIME SYNC =================
+// ================= CLOUDFLARE D1 CLOUD REAL-TIME SYNC =================
+
+window.CLOUDFLARE_D1_STATE = {
+  isConnected: false,
+  statusMessage: "যাচাই হচ্ছে..."
+};
 
 // Notification sound synthesizer using Web Audio API (zero external assets needed)
 function playOrderNotificationChime() {
@@ -3586,7 +3592,6 @@ function playOrderNotificationChime() {
     const ctx = new AudioContext();
     const now = ctx.currentTime;
 
-    // First pleasant tone (E5: 659.25Hz)
     const osc1 = ctx.createOscillator();
     const gain1 = ctx.createGain();
     osc1.type = "sine";
@@ -3598,7 +3603,6 @@ function playOrderNotificationChime() {
     osc1.start(now);
     osc1.stop(now + 0.35);
 
-    // Second harmonious tone (A5: 880Hz)
     const osc2 = ctx.createOscillator();
     const gain2 = ctx.createGain();
     osc2.type = "sine";
@@ -3614,231 +3618,144 @@ function playOrderNotificationChime() {
   }
 }
 
-// Initialize real-time synchronization with Firestore
-function initFirebaseRealtimeSync() {
-  updateFirebaseUIStatus();
+async function syncOrdersFromD1(isInitial = false) {
+  const res = await fetch("/api/orders", { cache: "no-store" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const data = await res.json();
+  if (!data || !data.ok || !Array.isArray(data.orders)) return;
 
-  if (!window.firebaseDB) {
-    console.log("ℹ️ সাইট লোকাল মোডে (LocalStorage) সচল রয়েছে। ক্লাউড ডাটাবেজ সেট করতে অ্যাডমিন প্যানেল দেখুন।");
-    return;
-  }
+  let hasNewOrder = false;
+  const knownIds = new Set(STATE.orders.map(o => o.id));
+  data.orders.forEach(orderData => {
+    if (!knownIds.has(orderData.id)) {
+      if (!isInitial) hasNewOrder = true;
+    }
+  });
 
-  try {
-    console.log("📡 Firestore 'orders' রিয়েল-টাইম লিসেনার চালু হচ্ছে...");
-    window.firebaseDB.collection("orders").onSnapshot((snapshot) => {
-      let isInitialLoad = !window._firebaseOrdersInitialLoaded;
-      let hasNewOrder = false;
-
-      snapshot.docChanges().forEach((change) => {
-        const orderData = change.doc.data();
-        if (change.type === "added") {
-          const exists = STATE.orders.some(o => o.id === orderData.id);
-          if (!exists) {
-            STATE.orders.unshift(orderData);
-            if (!isInitialLoad) {
-              hasNewOrder = true;
-            }
-          }
-        } else if (change.type === "modified") {
-          const idx = STATE.orders.findIndex(o => o.id === orderData.id);
-          if (idx > -1) {
-            STATE.orders[idx] = orderData;
-          }
-        } else if (change.type === "removed") {
-          STATE.orders = STATE.orders.filter(o => o.id !== orderData.id);
-        }
-      });
-
-      window._firebaseOrdersInitialLoaded = true;
-      saveOrdersToStorage();
-      updateAdminOrdersBadge();
-
-      if (isAdminLoggedIn()) {
-        renderAdminOrdersTable();
-      }
-
-      if (hasNewOrder) {
-        playOrderNotificationChime();
-        showToast("নতুন একটি কাস্টমার অর্ডার এসেছে! অর্ডার তালিকা দেখুন।", "success");
-      }
-    }, (err) => {
-      console.warn("Firestore snapshot listener error:", err);
-      if (window.FIREBASE_STATE) {
-        window.FIREBASE_STATE.isConnected = false;
-        window.FIREBASE_STATE.statusMessage = "ডাটাবেজ রিড পারমিশন এরর: " + (err.code || err.message);
-        updateFirebaseUIStatus();
+  if (data.orders.length > 0 || isInitial) {
+    // Merge remote orders with any unsynced local orders
+    const remoteMap = new Map(data.orders.map(o => [o.id, o]));
+    STATE.orders.forEach(localOrder => {
+      if (!remoteMap.has(localOrder.id)) {
+        remoteMap.set(localOrder.id, localOrder);
       }
     });
+    STATE.orders = Array.from(remoteMap.values());
+    saveOrdersToStorage();
+    updateAdminOrdersBadge();
+    if (isAdminLoggedIn()) renderAdminOrdersTable();
+  }
 
-    // Sync any custom products saved in cloud
-    window.firebaseDB.collection("custom_products").get().then((querySnapshot) => {
-      if (querySnapshot && !querySnapshot.empty) {
-        let changed = false;
-        querySnapshot.forEach((doc) => {
-          const prod = doc.data();
-          const idx = STATE.products.findIndex(p => p.id === prod.id);
-          if (idx > -1) {
-            STATE.products[idx] = prod;
-            changed = true;
-          }
-        });
-        if (changed) {
-          saveProductsToStorage();
-          renderProducts();
-          if (isAdminLoggedIn()) renderAdminProductsTable();
-        }
-      }
-    }).catch(e => console.warn("Firestore custom_products sync error:", e));
-
-  } catch (err) {
-    console.warn("initFirebaseRealtimeSync error:", err);
+  if (hasNewOrder) {
+    playOrderNotificationChime();
+    showToast("নতুন একটি কাস্টমার অর্ডার এসেছে! অর্ডার তালিকা দেখুন।", "success");
   }
 }
 
-// Update Firebase status elements in Admin Security Tab
+async function syncProductsFromD1() {
+  const res = await fetch("/api/products", { cache: "no-store" });
+  if (!res.ok) return;
+  const data = await res.json();
+  if (!data || !data.ok || !Array.isArray(data.products)) return;
+
+  let changed = false;
+  data.products.forEach(item => {
+    if (item.isDeleted) {
+      const before = STATE.products.length;
+      STATE.products = STATE.products.filter(p => p.id !== item.id);
+      if (STATE.products.length !== before) changed = true;
+    } else if (item.data && item.data.id) {
+      const idx = STATE.products.findIndex(p => p.id === item.data.id);
+      if (idx > -1) {
+        STATE.products[idx] = item.data;
+        changed = true;
+      } else {
+        STATE.products.unshift(item.data);
+        changed = true;
+      }
+    }
+  });
+
+  if (changed) {
+    saveProductsToStorage();
+    renderProducts();
+    if (isAdminLoggedIn()) renderAdminProductsTable();
+  }
+}
+
+// Initialize synchronization with Cloudflare D1
+function initFirebaseRealtimeSync() {
+  if (window.location.protocol === "file:") {
+    window.CLOUDFLARE_D1_STATE.isConnected = false;
+    window.CLOUDFLARE_D1_STATE.statusMessage = "লোকাল প্রিভিউ মোড (Offline)";
+    updateFirebaseUIStatus();
+    return;
+  }
+
+  fetch("/api/health", { cache: "no-store" })
+    .then(res => res.json())
+    .then(async (health) => {
+      if (health && health.ok) {
+        window.CLOUDFLARE_D1_STATE.isConnected = true;
+        window.CLOUDFLARE_D1_STATE.statusMessage = "Cloudflare D1 সংযুক্ত (Live)";
+        updateFirebaseUIStatus();
+        await syncOrdersFromD1(true);
+        await syncProductsFromD1();
+        if (!window._d1PollInterval) {
+          window._d1PollInterval = setInterval(() => {
+            syncOrdersFromD1(false).catch(() => {});
+          }, 20000);
+        }
+      } else {
+        throw new Error(health?.error || "D1 offline");
+      }
+    })
+    .catch((err) => {
+      console.warn("Cloudflare D1 offline fallback:", err);
+      window.CLOUDFLARE_D1_STATE.isConnected = false;
+      window.CLOUDFLARE_D1_STATE.statusMessage = "লোকাল মোড (Offline)";
+      updateFirebaseUIStatus();
+    });
+}
+
 function updateFirebaseUIStatus() {
   const badge = document.getElementById("firebaseStatusBadge");
   const dot = document.getElementById("firebaseStatusDot");
   const text = document.getElementById("firebaseStatusText");
-  const input = document.getElementById("firebaseConfigInput");
-
-  const isConnected = window.FIREBASE_STATE && window.FIREBASE_STATE.isConnected;
-  const isConfigured = window.FIREBASE_STATE && window.FIREBASE_STATE.isConfigured;
+  const isConnected = window.CLOUDFLARE_D1_STATE && window.CLOUDFLARE_D1_STATE.isConnected;
 
   if (badge && dot && text) {
     if (isConnected) {
       badge.className = "text-[10px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border-emerald-200 shadow-2xs";
-      dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
-      text.innerText = "ক্লাউড সংযুক্ত (Live)";
-    } else if (isConfigured) {
-      badge.className = "text-[10px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 bg-blue-50 text-blue-800 border-blue-200";
-      dot.className = "w-2 h-2 rounded-full bg-blue-500";
-      text.innerText = "সংযোগ চেষ্টা চলছে";
+      dot.className = "w-2 h-2 rounded-full bg-emerald-500";
+      text.innerText = "Cloudflare D1 সংযুক্ত (Live)";
     } else {
       badge.className = "text-[10px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 bg-amber-50 text-amber-800 border-amber-200";
       dot.className = "w-2 h-2 rounded-full bg-amber-500";
       text.innerText = "লোকাল মোড (Offline)";
     }
   }
-
-  if (input && !input.value) {
-    const saved = localStorage.getItem("nkdc_firebase_config");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        input.value = JSON.stringify(parsed, null, 2);
-      } catch (e) {
-        input.value = saved;
-      }
-    }
-  }
 }
 
-// Toggle help box
-function toggleFirebaseHelp() {
-  const box = document.getElementById("firebaseHelpBox");
-  if (box) box.classList.toggle("hidden");
-}
-
-// Save Custom Firebase Config from Admin UI
-function saveCustomFirebaseConfigUI() {
-  if (!isAdminLoggedIn()) {
-    showToast("অনুমতি নেই! শুধুমাত্র ফার্মেসি মালিক এই কাজ করতে পারবেন।", "error");
-    return;
-  }
-
-  const input = document.getElementById("firebaseConfigInput");
-  const rawVal = input?.value.trim();
-
-  if (!rawVal) {
-    showToast("অনুগ্রহ করে Firebase Config কোডটি পেস্ট করুন।", "warning");
-    return;
-  }
-
-  let configObj = null;
-
-  // Try parsing direct JSON
-  try {
-    configObj = JSON.parse(rawVal);
-  } catch (e) {
-    // If user pasted JS format (e.g. const firebaseConfig = { apiKey: "..." })
-    try {
-      const cleanJs = rawVal
-        .replace(/const\s+\w+\s*=\s*/g, '')
-        .replace(/let\s+\w+\s*=\s*/g, '')
-        .replace(/var\s+\w+\s*=\s*/g, '')
-        .replace(/;\s*$/g, '');
-      
-      const apiKeyMatch = cleanJs.match(/apiKey\s*:\s*["']([^"']+)["']/);
-      const authDomainMatch = cleanJs.match(/authDomain\s*:\s*["']([^"']+)["']/);
-      const projectIdMatch = cleanJs.match(/projectId\s*:\s*["']([^"']+)["']/);
-      const storageBucketMatch = cleanJs.match(/storageBucket\s*:\s*["']([^"']+)["']/);
-      const messagingSenderIdMatch = cleanJs.match(/messagingSenderId\s*:\s*["']([^"']+)["']/);
-      const appIdMatch = cleanJs.match(/appId\s*:\s*["']([^"']+)["']/);
-
-      if (projectIdMatch) {
-        configObj = {
-          apiKey: apiKeyMatch ? apiKeyMatch[1] : "",
-          authDomain: authDomainMatch ? authDomainMatch[1] : "",
-          projectId: projectIdMatch[1],
-          storageBucket: storageBucketMatch ? storageBucketMatch[1] : "",
-          messagingSenderId: messagingSenderIdMatch ? messagingSenderIdMatch[1] : "",
-          appId: appIdMatch ? appIdMatch[1] : ""
-        };
-      }
-    } catch (parseErr) {
-      console.warn("JS regex parsing failed:", parseErr);
-    }
-  }
-
-  if (!configObj || !configObj.projectId) {
-    showToast("ভুল ফরম্যাট! অনুগ্রহ করে Firebase থেকে প্রাপ্ত সঠিক apiKey এবং projectId কোডটি পেস্ট করুন।", "error");
-    return;
-  }
-
-  // Persist custom config
-  localStorage.setItem("nkdc_firebase_config", JSON.stringify(configObj));
-  showToast("Firebase Config সংরক্ষিত হয়েছে! ডাটাবেজ সংযোগ তৈরি করা হচ্ছে...", "info");
-
-  // Re-initialize Firebase
-  if (typeof initializeFirebaseCloud === "function") {
-    initializeFirebaseCloud();
-  }
-  initFirebaseRealtimeSync();
-  updateFirebaseUIStatus();
-
-  setTimeout(() => {
-    if (window.FIREBASE_STATE && window.FIREBASE_STATE.isConnected) {
-      playOrderNotificationChime();
-      showToast("Google Firebase ক্লাউড সফলভাবে সংযুক্ত হয়েছে!", "success");
-    } else {
-      showToast("⚠️ কনফিগ সেভ হয়েছে, কিন্তু ক্লাউড সংযোগের জন্য Firestore Database 'Test mode' চালু আছে কিনা নিশ্চিত করুন।", "warning");
-    }
-  }, 1200);
-}
-
-// Reset Firebase Config
-function resetFirebaseConfigUI() {
-  if (!isAdminLoggedIn()) return;
-  if (confirm("আপনি কি সংরক্ষিত Firebase Config মুছে ফেলে লোকাল মোডে ফিরে যেতে চান?")) {
-    localStorage.removeItem("nkdc_firebase_config");
-    const input = document.getElementById("firebaseConfigInput");
-    if (input) input.value = "";
-    if (typeof initializeFirebaseCloud === "function") {
-      initializeFirebaseCloud();
-    }
-    updateFirebaseUIStatus();
-    showToast("Firebase কনফিগ রিসেট করা হয়েছে। সাইট এখন লোকাল মোডে চলছে।", "info");
-  }
-}
-
-// Test Firebase Cloud Sync
-function testFirebaseCloudSync() {
+async function testFirebaseCloudSync() {
   playOrderNotificationChime();
-  if (window.FIREBASE_STATE && window.FIREBASE_STATE.isConnected) {
-    showToast("Google Firebase ক্লাউড সক্রিয় রয়েছে! টেস্ট অর্ডার পেতে এটি প্রস্তুত।", "success");
-  } else {
-    showToast("বর্তমানে লোকাল মোড সক্রিয়। ক্লাউড লাইভ করতে আপনার Firebase Config সংরক্ষণ করুন।", "info");
+  if (window.location.protocol === "file:") {
+    showToast("লোকাল ফাইল মোডে আছেন। লাইভ Cloudflare D1 দেখতে ওয়েবসাইট লিংক ব্যবহার করুন।", "info");
+    return;
+  }
+  try {
+    const res = await fetch("/api/health", { cache: "no-store" });
+    const data = await res.json();
+    if (data && data.ok) {
+      window.CLOUDFLARE_D1_STATE.isConnected = true;
+      updateFirebaseUIStatus();
+      await syncOrdersFromD1(false);
+      showToast("Cloudflare D1 ক্লাউড ডাটাবেজ সম্পূর্ণ সক্রিয় ও সংযুক্ত রয়েছে!", "success");
+    } else {
+      showToast("Cloudflare D1 সংযোগ পাওয়া যায়নি।", "warning");
+    }
+  } catch (e) {
+    showToast("সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।", "warning");
   }
 }
 

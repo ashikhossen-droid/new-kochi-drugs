@@ -1,0 +1,8 @@
+name = "new-kochi-drugs"
+compatibility_date = "2026-12-08"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "new-kochi-drugs-db"
+database_id = "eba2dbcc-73c0-496a-b61e-ad7e2d2e63df"
