@@ -1,0 +1,19 @@
+# ==============================================================================
+# 🏥 নিউ কচি ড্রাগস্ সেন্টার - সিকিউর রিডাইরেক্ট রুলস (Netlify Redirects)
+# ==============================================================================
+
+# 1. Security Deny Rules: Block sensitive files, dotfiles, and backup dumps
+/.git/*         /index.html               404!
+/.env*          /index.html               404!
+/node_modules/* /index.html               404!
+/*.bak          /index.html               404!
+/*.backup*      /index.html               404!
+
+# 2. Pharmacy Owner Secret Entry Routes (Internal 200 Rewrite)
+/admin          /index.html?admin=true    200
+/admin12        /index.html?admin=12      200
+/admin290294    /index.html?admin=290294  200
+/admin/*        /index.html?admin=true    200
+
+# 3. Single Page Application (SPA) Fallback
+/*              /index.html               200

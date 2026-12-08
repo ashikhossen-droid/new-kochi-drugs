@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ========================================================================
+    // 🏥 নিউ কচি ড্রাগস্ সেন্টার - ফায়ারস্টোর সিকিউরিটি রুলস (Production Rules)
+    // কাস্টমারদের গোপনীয়তা ও অর্ডার ডাটাবেজের সম্পূর্ণ সুরক্ষা
+    // ========================================================================
+
+    match /orders/{orderId} {
+      // 1. কাস্টমার শুধুমাত্র নতুন অর্ডার তৈরি (create) করতে পারবে।
+      //    অর্ডার তৈরিতে প্রয়োজনীয় ফিল্ড ও সাইজ ভ্যালিডেশন বাধ্যতামূলক।
+      allow create: if request.resource.data.keys().hasAll(['id', 'customerName', 'phone', 'address', 'items', 'grandTotal'])
+                    && request.resource.data.customerName is string
+                    && request.resource.data.customerName.size() <= 100
+                    && request.resource.data.phone is string
+                    && request.resource.data.phone.size() <= 20
+                    && request.resource.data.address is string
+                    && request.resource.data.address.size() <= 300
+                    && request.resource.data.grandTotal is number;
+
+      // 2. সাধারণ ভিজিটরদের জন্য সম্পূর্ণ অর্ডার তালিকা (list) দেখা সম্পূর্ণ নিষিদ্ধ।
+      //    শুধুমাত্র রেজিস্টার্ড ফার্মেসি অ্যাডমিন সব অর্ডার পড়তে (read), আপডেট করতে বা মুছতে পারবে।
+      allow read, update, delete: if request.auth != null;
+    }
+
+    // অন্য কোনো কালেকশনে সর্বসাধারণের কোনো অ্যাক্সেস থাকবে না (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

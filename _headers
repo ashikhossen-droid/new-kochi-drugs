@@ -1,0 +1,41 @@
+# ==============================================================================
+# 🏥 নিউ কচি ড্রাগস্ সেন্টার - প্রোডাকশন সিকিউরিটি হেডার্স (Netlify Security Headers)
+# A to Z Server & Client Protection: CSP, Anti-Clickjacking, HSTS, Sniffing Defense
+# ==============================================================================
+
+# Global Rules for All Responses
+/*
+  # 1. Content Security Policy (CSP): Prevents XSS, data exfiltration, clickjacking
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://medex.com.bd https://*.arogga.com https://*.googleusercontent.com; connect-src 'self' https://*.firebaseio.com https://*.googleapis.com https://firestore.googleapis.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self';
+
+  # 2. Prevent Clickjacking: Block site from being embedded in hostile iframes
+  X-Frame-Options: DENY
+
+  # 3. Prevent MIME-Type Confusion: Force browser to honor declared content-type
+  X-Content-Type-Options: nosniff
+
+  # 4. Strict Referrer Policy: Never leak secret URL parameters/tokens (?admin=...) to external origins
+  Referrer-Policy: strict-origin-when-cross-origin
+
+  # 5. Restrict Unneeded Hardware Sensor APIs
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
+
+  # 6. HTTP Strict Transport Security (HSTS): Force HTTPS for 1 year
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+
+  # 7. XSS Filter Mode for legacy browsers
+  X-XSS-Protection: 1; mode=block
+
+# HTML & SPA Entrypoint - Ensure fresh security updates
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Static Assets Caching
+/css/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/images/*
+  Cache-Control: public, max-age=31536000, immutable
