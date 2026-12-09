@@ -1,5 +1,5 @@
 // Service Worker for নিউ কচি ড্রাগস্ সেন্টার (PWA)
-const CACHE_NAME = 'nkdc-cache-v6';
+const CACHE_NAME = 'nkdc-cache-v7';
 const STATIC_ASSETS = [
   './',
   './index.html',

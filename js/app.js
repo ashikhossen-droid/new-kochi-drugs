@@ -171,7 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Database Schema & Version Control
-const DB_VERSION = "12.0_ZERO_WATERMARK_VERIFIED";
+const DB_VERSION = "13.0_CATALOG_2500_CLEAN";
 
 // Load or initialize local storage
 function initData() {
@@ -228,7 +228,11 @@ function initData() {
 }
 
 function saveProductsToStorage() {
-  localStorage.setItem("oshudh_products", JSON.stringify(STATE.products));
+  try {
+    localStorage.setItem("oshudh_products", JSON.stringify(STATE.products));
+  } catch (err) {
+    console.warn("localStorage quota exceeded while saving products:", err);
+  }
 }
 
 function saveCartToStorage() {
@@ -2639,15 +2643,15 @@ function renderAdminProductsTable() {
             <!-- Header: Icon/Image + Name + Category -->
             <div class="flex items-start justify-between gap-2">
               <div class="flex items-start gap-2.5 min-w-0">
-                ${product.imageUrl ? `
-                  <img src="${product.imageUrl}" class="w-10 h-10 object-cover rounded-xl border border-slate-200 flex-shrink-0 mt-0.5" onerror="this.style.display='none'" />
+                ${product.imageUrl && sanitizeUrl(product.imageUrl) ? `
+                  <img src="${sanitizeUrl(product.imageUrl)}" class="w-10 h-10 object-cover rounded-xl border border-slate-200 flex-shrink-0 mt-0.5" onerror="this.style.display='none'" />
                 ` : `
                   <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-800 border border-teal-200/80 flex items-center justify-center font-bold flex-shrink-0 mt-0.5"><svg class="w-5 h-5 text-teal-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg></div>
                 `}
                 <div class="min-w-0">
-                  <h5 class="text-sm font-bold text-slate-900 leading-tight">${product.brandName}</h5>
-                  <div class="text-[11px] text-slate-500 truncate">${product.genericName}</div>
-                  <div class="text-[10px] text-teal-700 font-bold mt-0.5">${product.manufacturer}</div>
+                  <h5 class="text-sm font-bold text-slate-900 leading-tight">${escapeHtml(product.brandName)}</h5>
+                  <div class="text-[11px] text-slate-500 truncate">${escapeHtml(product.genericName)}</div>
+                  <div class="text-[10px] text-teal-700 font-bold mt-0.5">${escapeHtml(product.manufacturer)}</div>
                 </div>
               </div>
               <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 flex-shrink-0">
@@ -2755,10 +2759,10 @@ function renderAdminProductsTable() {
           <tr class="border-b border-slate-100 hover:bg-slate-50/80 text-xs transition">
             <td class="p-3 font-semibold text-slate-800">
               <div class="flex items-center gap-2">
-                ${product.imageUrl ? `<img src="${product.imageUrl}" class="w-8 h-8 object-cover rounded border border-slate-200 flex-shrink-0" onerror="this.style.display='none'" />` : ''}
+                ${product.imageUrl && sanitizeUrl(product.imageUrl) ? `<img src="${sanitizeUrl(product.imageUrl)}" class="w-8 h-8 object-cover rounded border border-slate-200 flex-shrink-0" onerror="this.style.display='none'" />` : ''}
                 <div>
-                  <div class="text-slate-900 font-bold">${product.brandName}</div>
-                  <div class="text-[11px] text-slate-400 font-normal">${product.genericName} • <span class="text-teal-700 font-medium">${product.manufacturer}</span></div>
+                  <div class="text-slate-900 font-bold">${escapeHtml(product.brandName)}</div>
+                  <div class="text-[11px] text-slate-400 font-normal">${escapeHtml(product.genericName)} • <span class="text-teal-700 font-medium">${escapeHtml(product.manufacturer)}</span></div>
                 </div>
               </div>
             </td>
@@ -2831,7 +2835,13 @@ function renderAdminProductsTable() {
       <div class="text-[11px] text-slate-500 w-full sm:w-auto text-center sm:text-left">
         প্রদর্শিত হচ্ছে: <strong class="font-mono text-slate-700">${totalFiltered === 0 ? 0 : startIdx + 1} - ${Math.min(endIdx, totalFiltered)}</strong> (মোট: ${totalFiltered}টি)
       </div>
-      <div class="flex items-center justify-center sm:justify-end gap-1.5 w-full sm:w-auto">
+      <div class="flex items-center justify-center sm:justify-end gap-1.5 w-full sm:w-auto flex-wrap">
+        <button 
+          onclick="changeAdminProductPage(1)"
+          ${STATE.adminProductPage <= 1 ? 'disabled class="min-h-[44px] px-2.5 py-2.5 rounded-xl bg-slate-100 text-slate-400 cursor-not-allowed text-xs font-bold"' : 'class="min-h-[44px] px-2.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"'}
+          title="প্রথম পৃষ্ঠা">
+          ««
+        </button>
         <button 
           onclick="changeAdminProductPage(${STATE.adminProductPage - 1})"
           ${STATE.adminProductPage <= 1 ? 'disabled class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-slate-100 text-slate-400 cursor-not-allowed text-xs font-bold"' : 'class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"'}>
@@ -2844,6 +2854,12 @@ function renderAdminProductsTable() {
           onclick="changeAdminProductPage(${STATE.adminProductPage + 1})"
           ${STATE.adminProductPage >= totalPages ? 'disabled class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-slate-100 text-slate-400 cursor-not-allowed text-xs font-bold"' : 'class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"'}>
           পরবর্তী »
+        </button>
+        <button 
+          onclick="changeAdminProductPage(${totalPages})"
+          ${STATE.adminProductPage >= totalPages ? 'disabled class="min-h-[44px] px-2.5 py-2.5 rounded-xl bg-slate-100 text-slate-400 cursor-not-allowed text-xs font-bold"' : 'class="min-h-[44px] px-2.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"'}
+          title="শেষ পৃষ্ঠা">
+          »»
         </button>
       </div>
     `;
@@ -2902,6 +2918,24 @@ function calculateEditStripPrice() {
   }
 }
 
+/**
+ * Syncs a product creation, update, or deletion with Cloudflare D1.
+ */
+function syncProductToD1(productId, productObj, isDeleted = false) {
+  if (window.location.protocol === "file:") return;
+  const payload = isDeleted ? { id: productId, isDeleted: true } : { id: productId, product: productObj };
+  fetch("/api/products", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  })
+    .then(res => res.json())
+    .then(data => {
+      if (data && data.ok) console.log("Cloudflare D1 synced product:", productId, isDeleted ? "(deleted)" : "(saved)");
+    })
+    .catch(err => console.warn("Cloudflare D1 product sync warn:", err));
+}
+
 // Save edited product
 function handleSaveProductEdit(e) {
   e.preventDefault();
@@ -2953,18 +2987,7 @@ function handleSaveProductEdit(e) {
   saveProductsToStorage();
 
   // Cloudflare D1 Sync for Product Customization
-  if (window.location.protocol !== "file:") {
-    fetch("/api/products", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: productId, product: STATE.products[pIndex] })
-    })
-      .then(res => res.json())
-      .then(data => {
-        if (data && data.ok) console.log("Cloudflare D1 synced edited product:", productId);
-      })
-      .catch(err => console.warn("Cloudflare D1 product sync warn:", err));
-  }
+  syncProductToD1(productId, STATE.products[pIndex], false);
 
   // Re-render
   renderCategories();
@@ -2996,11 +3019,13 @@ function saveAdminStock(productId, isMobile = false) {
   const p = STATE.products.find(item => item.id === productId);
   if (p) {
     p.stock = newStock;
+    p.inStock = newStock > 0;
     const otherInput = isMobile
       ? document.getElementById(`admin-stock-${productId}`)
       : document.getElementById(`admin-stock-mob-${productId}`);
     if (otherInput) otherInput.value = newStock;
     saveProductsToStorage();
+    syncProductToD1(productId, p, false);
     renderProducts();
     showToast(`"${p.brandName}" এর স্টক আপডেট হয়েছে: ${newStock} পিস`, "success");
   }
@@ -3031,6 +3056,7 @@ function saveAdminDiscount(productId, isMobile = false) {
       : document.getElementById(`admin-discount-mob-${productId}`);
     if (otherInput) otherInput.value = newDiscount;
     saveProductsToStorage();
+    syncProductToD1(productId, p, false);
     renderProducts();
     showToast(`"${p.brandName}" এর জন্য ${newDiscount}% ডিসকাউন্ট নির্ধারিত হয়েছে!`, "success");
   }
@@ -3074,11 +3100,11 @@ function handleAddNewProduct(e) {
     return;
   }
 
-  const brandName = document.getElementById("newBrandName").value.trim();
-  const genericName = document.getElementById("newGenericName").value.trim();
-  const manufacturer = document.getElementById("newManufacturer").value.trim() || "Bangladesh Pharma";
+  const brandName = sanitizeInput(document.getElementById("newBrandName").value);
+  const genericName = sanitizeInput(document.getElementById("newGenericName").value);
+  const manufacturer = sanitizeInput(document.getElementById("newManufacturer").value) || "Bangladesh Pharma";
   const category = document.getElementById("newCategory").value;
-  const form = document.getElementById("newForm").value;
+  const form = sanitizeInput(document.getElementById("newForm").value) || "Tablet";
   const piecesPerStrip = parseInt(normalizeBengaliNumerals(document.getElementById("newPiecesPerStrip")?.value || ""), 10) || 10;
   const pricePerPiece = parseFloat(normalizeBengaliNumerals(document.getElementById("newPricePerPiece")?.value || ""));
   const pricePerStrip = parseFloat(normalizeBengaliNumerals(document.getElementById("newPricePerStrip")?.value || "")) || (pricePerPiece * piecesPerStrip);
@@ -3086,14 +3112,18 @@ function handleAddNewProduct(e) {
   const parsedStock = parseInt(normalizeBengaliNumerals(rawStock || ""), 10);
   const stock = isNaN(parsedStock) ? 100 : parsedStock;
   const discountPercent = parseInt(normalizeBengaliNumerals(document.getElementById("newDiscount")?.value || ""), 10) || 0;
-  const indication = document.getElementById("newIndication").value.trim() || "ডাক্তারের পরামর্শ অনুযায়ী সেব্য।";
-  const imageUrl = document.getElementById("newImageUrl")?.value.trim() || null;
+  const indication = sanitizeInput(document.getElementById("newIndication").value) || "ডাক্তারের পরামর্শ অনুযায়ী সেব্য।";
+  const rawImageUrl = document.getElementById("newImageUrl")?.value.trim() || "";
+  const imageUrl = rawImageUrl ? sanitizeUrl(rawImageUrl) : null;
 
   if (!brandName || !genericName || isNaN(pricePerPiece) || pricePerPiece <= 0) {
     showToast("ওষুধের নাম, জেনেরিক এবং সঠিক মূল্য অবশ্যই পূরণ করতে হবে।", "error");
     return;
   }
 
+  const matchedComp = typeof PHARMA_COMPANIES !== "undefined"
+    ? PHARMA_COMPANIES.find(c => c.id !== "all" && manufacturer.toLowerCase().includes(c.id))
+    : null;
   const newId = "med-" + Date.now();
   const newProduct = {
     id: newId,
@@ -3102,6 +3132,7 @@ function handleAddNewProduct(e) {
     dgdaReg: "DAR No: DGDA-" + Math.floor(100 + Math.random() * 900),
     manufacturer: manufacturer,
     companyBadge: manufacturer.toUpperCase(),
+    companyKey: matchedComp ? matchedComp.id : undefined,
     category: category,
     form: form,
     piecesPerStrip: piecesPerStrip,
@@ -3120,8 +3151,11 @@ function handleAddNewProduct(e) {
   };
 
   STATE.products.unshift(newProduct);
+  STATE.adminProductPage = 1;
   saveProductsToStorage();
+  syncProductToD1(newId, newProduct, false);
   renderCategories();
+  renderCompanies();
   renderProducts();
   renderAdminProductsTable();
 
@@ -3139,7 +3173,9 @@ function deleteAdminProduct(productId) {
   if (confirm("আপনি কি নিশ্চিত এই ওষুধটি মুছে ফেলতে চান?")) {
     STATE.products = STATE.products.filter(p => p.id !== productId);
     saveProductsToStorage();
+    syncProductToD1(productId, null, true);
     renderCategories();
+    renderCompanies();
     renderProducts();
     renderAdminProductsTable();
     showToast("ওষুধটি তালিকা থেকে অপসারিত হয়েছে।", "info");
@@ -3679,6 +3715,8 @@ async function syncProductsFromD1() {
 
   if (changed) {
     saveProductsToStorage();
+    renderCategories();
+    renderCompanies();
     renderProducts();
     if (isAdminLoggedIn()) renderAdminProductsTable();
   }
