@@ -171,7 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Database Schema & Version Control
-const DB_VERSION = "9.0_WATERMARK_FREE_AROGGA";
+const DB_VERSION = "10.0_WATERMARK_FREE_PHARMA";
 
 // Load or initialize local storage
 function initData() {
