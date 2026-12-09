@@ -171,7 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Database Schema & Version Control
-const DB_VERSION = "11.0_HD_TRIM_FULL_PACKS";
+const DB_VERSION = "12.0_ZERO_WATERMARK_VERIFIED";
 
 // Load or initialize local storage
 function initData() {
