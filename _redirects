@@ -9,11 +9,7 @@
 /*.bak          /index.html               404!
 /*.backup*      /index.html               404!
 
-# 2. Pharmacy Owner Secret Entry Routes (Internal 200 Rewrite)
-/admin          /index.html?admin=true    200
-/admin12        /index.html?admin=12      200
-/admin290294    /index.html?admin=290294  200
-/admin/*        /index.html?admin=true    200
-
-# 3. Single Page Application (SPA) Fallback
+# 2. Pharmacy Owner Secret Entry Routes & SPA Fallback
+# Let SPA fallback serve /index.html cleanly at /admin, /admin12, /admin290294 with 200 OK
+# (avoiding Cloudflare Pages /index.html?query -> / 308 canonicalization redirect)
 /*              /index.html               200
