@@ -1,12 +1,8 @@
 // Service Worker for নিউ কচি ড্রাগস্ সেন্টার (PWA)
-const CACHE_NAME = 'nkdc-cache-v3';
+const CACHE_NAME = 'nkdc-cache-v4';
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './css/styles.css',
-  './js/app.js',
-  './js/data.js',
-  './js/firebase-config.js',
   './manifest.json',
   './images/icon-192.png',
   './images/icon-512.png',
@@ -38,10 +34,20 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Let network requests pass through normally with cache fallback
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  // Never intercept cross-origin CDNs/images/fonts (Tailwind, Arogga, etc.) or /api/* endpoints
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+    return;
+  }
+
+  // Network-first for same-origin assets with safe offline fallback
   event.respondWith(
-    fetch(event.request).catch(() => {
-      return caches.match(event.request);
+    fetch(req).catch(async () => {
+      const cached = await caches.match(req);
+      return cached || new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
     })
   );
 });
