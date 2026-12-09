@@ -30,3 +30,21 @@ CREATE TABLE IF NOT EXISTS custom_products (
   is_deleted INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS medicines_catalog (
+  id TEXT PRIMARY KEY,
+  brand_name TEXT NOT NULL,
+  generic_name TEXT DEFAULT '',
+  manufacturer TEXT DEFAULT '',
+  category TEXT DEFAULT '',
+  form TEXT DEFAULT '',
+  price_per_piece REAL NOT NULL DEFAULT 0,
+  price_per_strip REAL NOT NULL DEFAULT 0,
+  discount_percent INTEGER NOT NULL DEFAULT 0,
+  stock INTEGER NOT NULL DEFAULT 0,
+  image_url TEXT DEFAULT '',
+  data_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_catalog_category ON medicines_catalog(category);

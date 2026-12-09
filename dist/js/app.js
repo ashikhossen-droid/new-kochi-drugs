@@ -171,7 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Database Schema & Version Control
-const DB_VERSION = "13.0_CATALOG_2500_CLEAN";
+const DB_VERSION = "14.0_FULL_BLEED_D1_CATALOG";
 
 // Load or initialize local storage
 function initData() {
@@ -953,7 +953,7 @@ function renderProducts() {
     }
   }
 
-  grid.innerHTML = displayedProducts.map(product => {
+  grid.innerHTML = displayedProducts.map((product, idx) => {
     const cardState = STATE.productCardState[product.id] || { unit: "piece", qty: 1 };
     const isStrip = cardState.unit === "strip";
     
@@ -970,10 +970,11 @@ function renderProducts() {
     const isLowStock = totalPiecesInStock < 30;
     const isOutOfStock = totalPiecesInStock <= 0;
 
-    // Product Visual (Real Photo fills frame cleanly, or 3D Pharmaceutical Packaging fallback)
+    // Product Visual (Full-bleed eager photo fill + shimmer until loaded, or 3D Packaging fallback)
     const hasPhoto = Boolean(product.imageUrl);
+    const loadMode = idx < 12 ? "eager" : "lazy";
     const productVisual = hasPhoto
-      ? `<img src="${product.imageUrl}" alt="${product.brandName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-contain scale-[1.08] transition-transform duration-300 group-hover:scale-[1.15]" onerror="this.onerror=null; const wrap=this.closest('.product-img-frame'); if(wrap){wrap.classList.remove('bg-white','p-0'); wrap.classList.add('bg-gradient-to-b','from-slate-100/90','via-slate-50','to-white','p-1.5','sm:p-2.5');} this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />`
+      ? `<img src="${product.imageUrl}" alt="${escapeHtml(product.brandName)}" loading="${loadMode}" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-cover scale-[1.12] transition-all duration-300 group-hover:scale-[1.20]" onload="const w=this.closest('.product-img-frame'); if(w){w.classList.remove('animate-pulse','bg-slate-100'); w.classList.add('bg-white');}" onerror="this.onerror=null; const wrap=this.closest('.product-img-frame'); if(wrap){wrap.classList.remove('bg-white','bg-slate-100','animate-pulse','p-0'); wrap.classList.add('bg-gradient-to-b','from-slate-100/90','via-slate-50','to-white','p-1.5','sm:p-2.5');} this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />`
       : getPhotorealisticPack(product);
 
     return `
@@ -996,7 +997,7 @@ function renderProducts() {
           </div>
 
           <!-- Product Image & Quick Preview Trigger -->
-          <div class="product-img-frame relative w-full h-32 sm:h-40 md:h-48 ${hasPhoto ? 'bg-white p-0' : 'bg-gradient-to-b from-slate-100/90 via-slate-50 to-white p-1.5 sm:p-2.5'} rounded-xl sm:rounded-2xl flex items-center justify-center my-1.5 sm:my-2 cursor-pointer group border border-slate-200/70 shadow-2xs overflow-hidden" onclick="openQuickView('${product.id}')">
+          <div class="product-img-frame relative w-full h-32 sm:h-40 md:h-48 ${hasPhoto ? 'bg-slate-100 animate-pulse p-0' : 'bg-gradient-to-b from-slate-100/90 via-slate-50 to-white p-1.5 sm:p-2.5'} rounded-xl sm:rounded-2xl flex items-center justify-center my-1.5 sm:my-2 cursor-pointer group border border-slate-200/70 shadow-2xs overflow-hidden" onclick="openQuickView('${product.id}')">
             ${hasDiscount ? `<div class="discount-ribbon">${product.discountPercent}% ছাড়</div>` : ""}
             <div class="w-full h-full flex items-center justify-center">
               ${productVisual}
@@ -1941,13 +1942,13 @@ function openQuickView(productId) {
     content.innerHTML = `
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
         <!-- Visual & Badges -->
-        <div class="${product.imageUrl ? 'bg-white p-2 sm:p-3' : 'bg-gradient-to-br from-teal-50/50 to-slate-100 p-4 sm:p-6'} rounded-2xl flex flex-col items-center justify-center border border-slate-200/70">
-          <div class="w-full h-48 sm:h-56 flex items-center justify-center overflow-hidden rounded-xl">
+        <div class="${product.imageUrl ? 'bg-white p-0 overflow-hidden' : 'bg-gradient-to-br from-teal-50/50 to-slate-100 p-4 sm:p-6'} rounded-2xl flex flex-col items-center justify-center border border-slate-200/70">
+          <div class="w-full h-56 sm:h-64 flex items-center justify-center overflow-hidden rounded-t-2xl">
             ${product.imageUrl 
-              ? `<img src="${product.imageUrl}" alt="${product.brandName}" referrerpolicy="no-referrer" class="w-full h-full object-contain scale-[1.05]" onerror="this.onerror=null; this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />` 
+              ? `<img src="${product.imageUrl}" alt="${escapeHtml(product.brandName)}" loading="eager" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-cover scale-[1.08]" onerror="this.onerror=null; this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />` 
               : getPhotorealisticPack(product)}
           </div>
-          <div class="mt-3 sm:mt-4 flex flex-wrap gap-2 justify-center items-center">
+          <div class="${product.imageUrl ? 'px-3 pb-3 pt-2.5' : 'mt-3 sm:mt-4'} flex flex-wrap gap-2 justify-center items-center">
             ${isRxMedicine(product) 
               ? `<span class="rx-badge text-xs px-2.5 py-1" title="ডাক্তারের প্রেসক্রিপশন প্রয়োজন"><span class="rx-badge-symbol text-sm">℞</span> প্রেসক্রিপশন ড্রাগ (Rx)</span>`
               : `<span class="otc-badge text-xs px-2.5 py-1" title="প্রেসক্রিপশন ছাড়া সাধারণ বিক্রয়যোগ্য">ওটিসি ড্রাগস (OTC)</span>`
