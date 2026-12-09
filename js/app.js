@@ -171,7 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Database Schema & Version Control
-const DB_VERSION = "10.0_WATERMARK_FREE_PHARMA";
+const DB_VERSION = "11.0_HD_TRIM_FULL_PACKS";
 
 // Load or initialize local storage
 function initData() {
@@ -966,9 +966,10 @@ function renderProducts() {
     const isLowStock = totalPiecesInStock < 30;
     const isOutOfStock = totalPiecesInStock <= 0;
 
-    // Product Visual (Real Photo or 3D Pharmaceutical Packaging with Company Branding)
-    const productVisual = product.imageUrl 
-      ? `<img src="${product.imageUrl}" alt="${product.brandName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-contain p-2 rounded-xl transition-transform duration-300 group-hover:scale-105" onerror="this.onerror=null; this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />`
+    // Product Visual (Real Photo fills frame cleanly, or 3D Pharmaceutical Packaging fallback)
+    const hasPhoto = Boolean(product.imageUrl);
+    const productVisual = hasPhoto
+      ? `<img src="${product.imageUrl}" alt="${product.brandName}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-contain scale-[1.08] transition-transform duration-300 group-hover:scale-[1.15]" onerror="this.onerror=null; const wrap=this.closest('.product-img-frame'); if(wrap){wrap.classList.remove('bg-white','p-0'); wrap.classList.add('bg-gradient-to-b','from-slate-100/90','via-slate-50','to-white','p-1.5','sm:p-2.5');} this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />`
       : getPhotorealisticPack(product);
 
     return `
@@ -991,9 +992,9 @@ function renderProducts() {
           </div>
 
           <!-- Product Image & Quick Preview Trigger -->
-          <div class="relative w-full h-28 sm:h-36 md:h-44 bg-gradient-to-b from-slate-100/90 via-slate-50 to-white rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 flex items-center justify-center my-1.5 sm:my-2 cursor-pointer group border border-slate-200/60 shadow-inner overflow-hidden" onclick="openQuickView('${product.id}')">
+          <div class="product-img-frame relative w-full h-32 sm:h-40 md:h-48 ${hasPhoto ? 'bg-white p-0' : 'bg-gradient-to-b from-slate-100/90 via-slate-50 to-white p-1.5 sm:p-2.5'} rounded-xl sm:rounded-2xl flex items-center justify-center my-1.5 sm:my-2 cursor-pointer group border border-slate-200/70 shadow-2xs overflow-hidden" onclick="openQuickView('${product.id}')">
             ${hasDiscount ? `<div class="discount-ribbon">${product.discountPercent}% ছাড়</div>` : ""}
-            <div class="w-full h-full flex items-center justify-center transform transition-transform duration-300 group-hover:scale-105">
+            <div class="w-full h-full flex items-center justify-center">
               ${productVisual}
             </div>
             <button class="hidden sm:flex absolute bottom-2 right-2 bg-white/95 hover:bg-white text-slate-800 px-2.5 py-1 rounded-xl text-xs font-bold shadow-md items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity border border-slate-200">
@@ -1936,10 +1937,10 @@ function openQuickView(productId) {
     content.innerHTML = `
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
         <!-- Visual & Badges -->
-        <div class="bg-gradient-to-br from-teal-50/50 to-slate-100 rounded-2xl p-4 sm:p-6 flex flex-col items-center justify-center border border-slate-200/60">
-          <div class="w-full h-40 sm:h-48 flex items-center justify-center">
+        <div class="${product.imageUrl ? 'bg-white p-2 sm:p-3' : 'bg-gradient-to-br from-teal-50/50 to-slate-100 p-4 sm:p-6'} rounded-2xl flex flex-col items-center justify-center border border-slate-200/70">
+          <div class="w-full h-48 sm:h-56 flex items-center justify-center overflow-hidden rounded-xl">
             ${product.imageUrl 
-              ? `<img src="${product.imageUrl}" alt="${product.brandName}" referrerpolicy="no-referrer" class="max-h-full max-w-full object-contain p-2 rounded-xl" onerror="this.onerror=null; this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />` 
+              ? `<img src="${product.imageUrl}" alt="${product.brandName}" referrerpolicy="no-referrer" class="w-full h-full object-contain scale-[1.05]" onerror="this.onerror=null; this.parentElement.innerHTML = getPhotorealisticPack(STATE.products.find(p=>p.id==='${product.id}'));" />` 
               : getPhotorealisticPack(product)}
           </div>
           <div class="mt-3 sm:mt-4 flex flex-wrap gap-2 justify-center items-center">
