@@ -71,7 +71,7 @@ export async function onRequestPost({ request, env }) {
       String(body.id).slice(0, 64),
       String(body.customerName).slice(0, 120),
       String(body.phone).slice(0, 30),
-      String(body.district || "").slice(0, 80),
+      String(body.district || "").slice(0, 160),
       String(body.address || "").slice(0, 400),
       String(body.paymentMethod || "cod").slice(0, 20),
       String(body.onlineTrxId || "").slice(0, 60),

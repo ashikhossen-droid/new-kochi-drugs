@@ -56,7 +56,9 @@ const STATE = {
   visibleLimit: 16,
   couponDiscount: 0,
   activeCouponCode: "",
+  selectedDivision: "রাজশাহী",
   selectedDistrict: "pabna", // Default to Pabna & Ishwardi Local
+  selectedThana: "ঈশ্বরদী (সদর / পোস্ট অফিস মোড় / হাসপাতাল রোড)",
   paymentMethod: "cod",
   orders: [],
   currentPrescriptionData: null,
@@ -143,10 +145,13 @@ document.addEventListener("DOMContentLoaded", () => {
     setupEventListeners();
     renderCategories();
     renderCompanies();
+    renderDivisionDropdown();
     renderDistrictsDropdown();
+    renderThanasDropdown();
     renderProducts();
     updateCartUI();
     updateAdminHeaderUI();
+    updateAdminInventoryBadge();
     updateAdminOrdersBadge();
     initFirebaseRealtimeSync();
     checkSecretAdminTrigger();
@@ -171,7 +176,7 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // Database Schema & Version Control
-const DB_VERSION = "17.0_FULL_MFG_VERIFIED";
+const DB_VERSION = "18.0_UI_UX_PRO_DELIVERY";
 
 // Load or initialize local storage
 function initData() {
@@ -463,12 +468,25 @@ function setupEventListeners() {
     }
   });
 
-  // District selector change
+  // Division -> District -> Thana cascading selectors
+  const divisionSelect = document.getElementById("orderDivision");
+  if (divisionSelect) {
+    divisionSelect.addEventListener("change", (e) => {
+      handleDivisionChange(e.target.value);
+    });
+  }
+
   const districtSelect = document.getElementById("orderDistrict");
   if (districtSelect) {
     districtSelect.addEventListener("change", (e) => {
-      STATE.selectedDistrict = e.target.value;
-      updateCheckoutSummary();
+      handleDistrictChange(e.target.value);
+    });
+  }
+
+  const thanaSelect = document.getElementById("orderThana");
+  if (thanaSelect) {
+    thanaSelect.addEventListener("change", (e) => {
+      STATE.selectedThana = e.target.value;
     });
   }
 
@@ -762,25 +780,97 @@ function setCompany(companyId) {
   renderProducts();
 }
 
-// Render 64 Districts in Checkout Dropdown
+// Render Cascading 8 Divisions -> 64 Districts -> Thana/Upazila Selectors
+function renderDivisionDropdown() {
+  const divSelect = document.getElementById("orderDivision");
+  if (!divSelect) return;
+
+  const divisions = (typeof BANGLADESH_DIVISIONS !== "undefined" && Array.isArray(BANGLADESH_DIVISIONS))
+    ? BANGLADESH_DIVISIONS
+    : [...new Set(BANGLADESH_DISTRICTS.map(d => d.division))];
+
+  if (!STATE.selectedDivision || !divisions.includes(STATE.selectedDivision)) {
+    const curDistrict = BANGLADESH_DISTRICTS.find(d => d.id === STATE.selectedDistrict);
+    STATE.selectedDivision = curDistrict ? curDistrict.division : divisions[0];
+  }
+
+  let html = `<option value="">-- বিভাগ নির্বাচন --</option>`;
+  divisions.forEach(div => {
+    const isSelected = div === STATE.selectedDivision ? "selected" : "";
+    html += `<option value="${escapeHtml(div)}" ${isSelected}>${escapeHtml(div)} বিভাগ</option>`;
+  });
+  divSelect.innerHTML = html;
+}
+
+function handleDivisionChange(divisionName) {
+  STATE.selectedDivision = divisionName;
+  const matchingDistricts = BANGLADESH_DISTRICTS.filter(d => d.division === divisionName);
+  if (matchingDistricts.length > 0) {
+    const hasCurrent = matchingDistricts.some(d => d.id === STATE.selectedDistrict);
+    if (!hasCurrent) {
+      // Prioritize Pabna & Ishwardi when Rajshahi is selected
+      const preferred = matchingDistricts.find(d => d.id === "pabna") || matchingDistricts[0];
+      STATE.selectedDistrict = preferred.id;
+    }
+  } else {
+    STATE.selectedDistrict = "";
+  }
+  renderDistrictsDropdown();
+  renderThanasDropdown();
+  updateCheckoutSummary();
+}
+
 function renderDistrictsDropdown() {
   const select = document.getElementById("orderDistrict");
   if (!select) return;
 
-  let currentDivision = "";
-  let html = `<option value="">-- আপনার জেলা নির্বাচন করুন --</option>`;
+  const activeDivision = STATE.selectedDivision;
+  const filteredDistricts = activeDivision
+    ? BANGLADESH_DISTRICTS.filter(d => d.division === activeDivision)
+    : BANGLADESH_DISTRICTS;
 
-  BANGLADESH_DISTRICTS.forEach(d => {
-    if (d.division !== currentDivision) {
-      if (currentDivision !== "") html += `</optgroup>`;
-      currentDivision = d.division;
-      html += `<optgroup label="── বিভাগ: ${currentDivision} ──">`;
-    }
+  let html = `<option value="">-- জেলা নির্বাচন --</option>`;
+  filteredDistricts.forEach(d => {
     const isSelected = d.id === STATE.selectedDistrict ? "selected" : "";
-    html += `<option value="${d.id}" ${isSelected}>${d.name} (ডেলিভারি চার্জ: ৳${d.deliveryFee} | সময়: ${d.estimatedDays})</option>`;
+    html += `<option value="${d.id}" ${isSelected}>${d.name} (৳${d.deliveryFee})</option>`;
   });
+  select.innerHTML = html;
+}
 
-  if (currentDivision !== "") html += `</optgroup>`;
+function handleDistrictChange(districtId) {
+  STATE.selectedDistrict = districtId;
+  const districtObj = BANGLADESH_DISTRICTS.find(d => d.id === districtId);
+  if (districtObj && districtObj.division !== STATE.selectedDivision) {
+    STATE.selectedDivision = districtObj.division;
+    const divSelect = document.getElementById("orderDivision");
+    if (divSelect) divSelect.value = STATE.selectedDivision;
+  }
+  renderThanasDropdown();
+  updateCheckoutSummary();
+}
+
+function renderThanasDropdown() {
+  const select = document.getElementById("orderThana");
+  if (!select) return;
+
+  const thanasMap = (typeof BANGLADESH_THANAS !== "undefined") ? BANGLADESH_THANAS : {};
+  const list = thanasMap[STATE.selectedDistrict] || [];
+
+  if (list.length === 0) {
+    STATE.selectedThana = "";
+    select.innerHTML = `<option value="">-- আগে জেলা দিন --</option>`;
+    return;
+  }
+
+  if (!STATE.selectedThana || !list.includes(STATE.selectedThana)) {
+    STATE.selectedThana = list[0];
+  }
+
+  let html = `<option value="">-- থানা / উপজেলা --</option>`;
+  list.forEach(thana => {
+    const isSelected = thana === STATE.selectedThana ? "selected" : "";
+    html += `<option value="${escapeHtml(thana)}" ${isSelected}>${escapeHtml(thana)}</option>`;
+  });
   select.innerHTML = html;
 }
 
@@ -810,7 +900,7 @@ function renderProducts() {
         const compObj = PHARMA_COMPANIES.find(c => c.id === STATE.activeCompany);
         if (compObj) titleParts.push(compObj.name);
       }
-      categoryTitle.innerText = titleParts.join(" • ") || "নির্বাচিত ওষুধসমূহ";
+      categoryTitle.innerText = titleParts.join(" | ") || "নির্বাচিত ওষুধসমূহ";
       if (showAllBtn) showAllBtn.classList.remove("hidden");
     }
   }
@@ -988,8 +1078,7 @@ function renderProducts() {
                 ? `<span class="rx-badge flex-shrink-0" title="ডাক্তারের প্রেসক্রিপশন প্রয়োজন"><span class="rx-badge-symbol">℞</span> Rx</span>`
                 : `<span class="otc-badge flex-shrink-0" title="প্রেসক্রিপশন ছাড়া সাধারণ ক্রয়যোগ্য">OTC</span>`
               }
-              <span class="inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200/60 truncate max-w-[100px] sm:max-w-none">
-                <span class="w-1.5 h-1.5 rounded-full bg-teal-600 flex-shrink-0"></span>
+              <span class="inline-flex items-center font-semibold px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200/70 truncate max-w-[100px] sm:max-w-none">
                 <span class="truncate">${getCategoryBangla(product.category)}</span>
               </span>
             </div>
@@ -1014,8 +1103,8 @@ function renderProducts() {
               ${product.brandName}
             </h3>
             <p class="text-[10px] sm:text-xs text-teal-800 font-semibold line-clamp-1" title="${product.genericName}">${product.genericName}</p>
-            <div class="flex items-center gap-1 mt-0.5 sm:mt-1">
-              <span class="inline-block w-1.5 h-1.5 rounded-full bg-teal-600 flex-shrink-0"></span>
+            <div class="flex items-center gap-1.5 mt-0.5 sm:mt-1">
+              <svg class="w-3 h-3 text-teal-700 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
               <p class="text-[9px] sm:text-[11px] font-bold text-slate-600 uppercase tracking-wide truncate max-w-[80px] sm:max-w-none">${product.manufacturer}</p>
               <span class="ml-auto text-[8px] sm:text-[10px] text-emerald-800 font-bold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 flex items-center gap-1 flex-shrink-0"><svg class="w-2.5 h-2.5 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg> আসল</span>
             </div>
@@ -1028,7 +1117,12 @@ function renderProducts() {
             "bg-emerald-50 text-emerald-900 border border-emerald-200"
           }">
             <span class="flex items-center gap-1">
-              <span class="w-1.5 h-1.5 rounded-full ${isOutOfStock ? "bg-rose-600" : isLowStock ? "bg-amber-600 " : "bg-emerald-600"}"></span>
+              ${isOutOfStock
+                ? `<svg class="w-3.5 h-3.5 text-rose-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
+                : isLowStock
+                ? `<svg class="w-3.5 h-3.5 text-amber-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`
+                : `<svg class="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>`
+              }
               <span class="font-bold hidden xs:inline">স্টক:</span>
             </span>
             <span class="font-bold font-mono text-[10px] sm:text-sm">
@@ -1071,7 +1165,7 @@ function renderProducts() {
               <span class="text-[9px] sm:text-xs text-slate-500 block">মূল্য:</span>
               <div class="flex items-baseline gap-1 sm:gap-2">
                 <span class="text-base sm:text-xl font-bold text-slate-900 font-mono">৳${finalPrice}</span>
-                ${hasDiscount ? `<span class="text-[10px] sm:text-xs text-slate-400 line-through font-mono">৳${rawPrice}</span>` : ""}
+                ${hasDiscount ? `<span class="text-[10px] sm:text-xs text-slate-500 line-through font-mono">৳${rawPrice}</span>` : ""}
               </div>
             </div>
             ${hasDiscount ? `
@@ -1111,7 +1205,7 @@ function renderProducts() {
               ${isOutOfStock ? "disabled" : ""}
               class="w-full sm:flex-1 min-h-[44px] py-2.5 px-2 sm:px-3 rounded-lg sm:rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer ${
                 isOutOfStock 
-                  ? "bg-slate-200 text-slate-400 cursor-not-allowed" 
+                  ? "bg-slate-200 text-slate-600 cursor-not-allowed" 
                   : "bg-teal-700 hover:bg-teal-800 active:scale-95 text-white"
               }">
               <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
@@ -1519,6 +1613,9 @@ function openCheckout() {
   if (modal) {
     if (typeof window.onModalOpen === "function") window.onModalOpen(modal);
     modal.classList.remove("hidden");
+    renderDivisionDropdown();
+    renderDistrictsDropdown();
+    renderThanasDropdown();
     updateCheckoutSummary();
     document.body.classList.add("overflow-hidden");
   }
@@ -1549,7 +1646,18 @@ function updateCheckoutSummary() {
   const checkoutSubtotal = document.getElementById("checkoutSubtotal");
   const checkoutDeliveryFee = document.getElementById("checkoutDeliveryFee");
   const checkoutDeliveryDays = document.getElementById("checkoutDeliveryDays");
+  const checkoutDeliveryZoneBadge = document.getElementById("checkoutDeliveryZoneBadge");
   const checkoutGrandTotal = document.getElementById("checkoutGrandTotal");
+
+  if (checkoutDeliveryZoneBadge) {
+    if (isPabnaLocal) {
+      checkoutDeliveryZoneBadge.className = "text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200";
+      checkoutDeliveryZoneBadge.innerText = "ঈশ্বরদী ও পাবনা এক্সপ্রেস";
+    } else {
+      checkoutDeliveryZoneBadge.className = "text-[11px] font-bold px-2 py-0.5 rounded-lg bg-teal-100 text-teal-800 border border-teal-200";
+      checkoutDeliveryZoneBadge.innerText = `${districtObj.division} বিভাগীয় কুরিয়ার`;
+    }
+  }
 
   if (checkoutSubtotal) checkoutSubtotal.innerText = `৳${Math.round(itemsSubtotal)}`;
   if (checkoutDeliveryFee) {
@@ -1724,18 +1832,22 @@ function handleCheckoutFormSubmit(e) {
   const phoneInput = document.getElementById("custPhone");
   const addressInput = document.getElementById("custAddress");
   const notesInput = document.getElementById("custNotes");
+  const divisionSelect = document.getElementById("orderDivision");
   const districtSelect = document.getElementById("orderDistrict");
+  const thanaSelect = document.getElementById("orderThana");
   const onlineTrxInput = document.getElementById("onlineTrxId");
   const onlineSenderInput = document.getElementById("onlineSenderNumber");
 
   const name = sanitizeInput(nameInput?.value);
   const phone = sanitizeInput(phoneInput?.value);
   const address = sanitizeInput(addressInput?.value);
+  const division = sanitizeInput(divisionSelect?.value);
   const districtId = sanitizeInput(districtSelect?.value);
+  const thana = sanitizeInput(thanaSelect?.value);
   const notes = sanitizeInput(notesInput?.value || "");
 
-  if (!name || !phone || !address || !districtId) {
-    showToast("দয়া করে নাম, মোবাইল নম্বর, জেলা ও সম্পূর্ণ ঠিকানা পূরণ করুন।", "error");
+  if (!name || !phone || !address || !division || !districtId || !thana) {
+    showToast("দয়া করে নাম, মোবাইল নম্বর, বিভাগ, জেলা, থানা ও সম্পূর্ণ ঠিকানা পূরণ করুন।", "error");
     return;
   }
 
@@ -1788,6 +1900,10 @@ function handleCheckoutFormSubmit(e) {
   });
   saveProductsToStorage();
 
+  const formattedArea = districtObj
+    ? `${thana}, ${districtObj.name} (${division} বিভাগ)`
+    : `${thana}, ${districtId}`;
+
   // Create order object
   const orderId = "NKDC-" + Math.floor(100000 + Math.random() * 900000);
   const order = {
@@ -1795,7 +1911,9 @@ function handleCheckoutFormSubmit(e) {
     customerName: name,
     phone: cleanPhone,
     address: address,
-    district: districtObj ? districtObj.name : districtId,
+    division: division,
+    thana: thana,
+    district: formattedArea,
     deliveryFee: deliveryFee,
     isFreeDelivery: isFreeDelivery,
     items: [...STATE.cart],
@@ -1990,7 +2108,7 @@ function openQuickView(productId) {
             <!-- Live Stock Status -->
             <div class="mt-3 p-2.5 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center justify-between text-xs text-emerald-900">
               <span class="font-medium flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
                 বর্তমান দোকান ইনভেন্টরি:
               </span>
               <span class="font-mono font-bold text-sm text-emerald-700">${product.stock} পিস মজুত আছে</span>
@@ -2012,7 +2130,7 @@ function openQuickView(productId) {
                   <span class="text-xs font-bold ${!isStrip ? 'text-teal-900' : 'text-slate-700'} block">১ পিস</span>
                   <div class="flex items-baseline gap-1 mt-0.5">
                     <span class="text-base sm:text-lg font-bold font-mono ${!isStrip ? 'text-teal-800' : 'text-slate-900'}">৳${pieceFinalPrice}</span>
-                    ${hasDiscount ? `<span class="text-xs text-slate-400 line-through font-mono">৳${product.pricePerPiece}</span>` : ""}
+                    ${hasDiscount ? `<span class="text-xs text-slate-500 line-through font-mono">৳${product.pricePerPiece}</span>` : ""}
                   </div>
                 </button>
                 <button 
@@ -2027,7 +2145,7 @@ function openQuickView(productId) {
                   <span class="text-xs font-bold ${isStrip ? 'text-teal-900' : 'text-slate-700'} block">১ পাতা (${product.piecesPerStrip}টি)</span>
                   <div class="flex items-baseline gap-1 mt-0.5">
                     <span class="text-base sm:text-lg font-bold font-mono ${isStrip ? 'text-teal-800' : 'text-slate-900'}">৳${stripFinalPrice}</span>
-                    ${hasDiscount ? `<span class="text-xs text-slate-400 line-through font-mono">৳${product.pricePerStrip}</span>` : ""}
+                    ${hasDiscount ? `<span class="text-xs text-slate-500 line-through font-mono">৳${product.pricePerStrip}</span>` : ""}
                   </div>
                 </button>
               </div>
@@ -2193,14 +2311,14 @@ function updateAdminHeaderUI() {
       <div class="flex items-center gap-1.5 sm:gap-2 bg-amber-50 border border-amber-300/80 rounded-xl px-2.5 sm:px-3 py-1 shadow-sm">
         <button 
           onclick="openAdminModal()" 
-          class="text-xs font-bold text-amber-900 flex items-center gap-1.5 hover:text-amber-700 transition"
+          class="text-xs font-bold text-amber-900 flex items-center gap-1.5 hover:text-amber-700 transition cursor-pointer"
           title="দোকানের স্টক ও অর্ডার ম্যানেজ করুন">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span class="flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-teal-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>মালিক কন্ট্রোল প্যানেল</span>
+          <svg class="w-3.5 h-3.5 text-teal-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          <span>মালিক কন্ট্রোল প্যানেল</span>
         </button>
         <button 
           onclick="adminLogout()" 
-          class="text-[10px] sm:text-[11px] bg-rose-600 hover:bg-rose-700 text-white font-bold px-2 py-0.5 rounded-lg transition"
+          class="text-[11px] min-h-[32px] bg-rose-600 hover:bg-rose-700 text-white font-bold px-2.5 py-1 rounded-lg transition cursor-pointer"
           title="অ্যাডমিন প্যানেল থেকে লগআউট করুন">
           লগআউট
         </button>
@@ -2503,6 +2621,14 @@ function closeAdminModal() {
   }
 }
 
+// Update live badge counter on Admin Tab 1 (Inventory)
+function updateAdminInventoryBadge() {
+  const badge = document.getElementById("adminInventoryBadgeCount");
+  if (!badge) return;
+  const total = STATE.products ? STATE.products.length : 0;
+  badge.innerText = `${total.toLocaleString("bn-BD")}টি ওষুধ`;
+}
+
 // Update live badge counter on Admin Tab 2
 function updateAdminOrdersBadge() {
   const badge = document.getElementById("adminOrdersBadgeCount");
@@ -2511,7 +2637,7 @@ function updateAdminOrdersBadge() {
   const totalOrders = STATE.orders ? STATE.orders.length : 0;
   badge.innerText = `${totalOrders}টি অর্ডার`;
   if (totalOrders > 0) {
-    badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white animate-pulse shadow-xs";
+    badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white shadow-xs";
   } else {
     badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700";
   }
@@ -2560,6 +2686,7 @@ function switchAdminTab(tabName) {
 
   if (tabName === "inventory") {
     invTab?.classList.remove("hidden");
+    updateAdminInventoryBadge();
     renderAdminProductsTable();
   } else if (tabName === "orders") {
     ordersTab?.classList.remove("hidden");
@@ -2634,7 +2761,7 @@ function renderAdminProductsTable() {
             <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
           <div class="font-bold text-xs text-slate-700">কোনো ওষুধ খুঁজে পাওয়া যায়নি</div>
-          <div class="text-[11px] mt-1 text-slate-400">অনুসন্ধান বা ফিল্টার পরিবর্তন করে পুনরায় চেষ্টা করুন।</div>
+          <div class="text-[11px] mt-1 text-slate-600">অনুসন্ধান বা ফিল্টার পরিবর্তন করে পুনরায় চেষ্টা করুন।</div>
         </div>
       `;
     } else {
@@ -2663,11 +2790,11 @@ function renderAdminProductsTable() {
             <!-- Price Info -->
             <div class="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-xs">
               <div>
-                <span class="text-[10px] text-slate-400 block font-medium">১ পিসের মূল্য:</span>
+                <span class="text-[10px] text-slate-600 block font-medium">১ পিসের মূল্য:</span>
                 <span class="font-bold text-teal-800 font-mono text-sm">৳${product.pricePerPiece}</span>
               </div>
               <div>
-                <span class="text-[10px] text-slate-400 block font-medium">১ পাতার মূল্য (${product.piecesPerStrip}টি):</span>
+                <span class="text-[10px] text-slate-600 block font-medium">১ পাতার মূল্য (${product.piecesPerStrip}টি):</span>
                 <span class="font-bold text-slate-800 font-mono text-sm">৳${product.pricePerStrip}</span>
               </div>
             </div>
@@ -2681,18 +2808,18 @@ function renderAdminProductsTable() {
                   <span class="text-teal-700 font-mono font-bold">${product.stock}</span>
                 </div>
                 <div class="flex items-center gap-1">
-                  <button type="button" onclick="changeAdminStockQty('${product.id}', -10)" class="w-9 h-9 min-h-[36px] rounded-lg bg-white border border-teal-200 text-teal-800 font-bold active:scale-90 transition flex items-center justify-center text-xs shadow-2xs cursor-pointer" aria-label="১০ কমান">-10</button>
+                  <button type="button" onclick="changeAdminStockQty('${product.id}', -10)" class="w-11 h-11 min-h-[44px] rounded-lg bg-white border border-teal-200 text-teal-800 font-bold active:scale-90 transition flex items-center justify-center text-xs shadow-2xs cursor-pointer" aria-label="১০ কমান">-10</button>
                   <input 
                     type="text" 
                     inputmode="numeric"
                     id="admin-stock-mob-${product.id}"
                     value="${product.stock}" 
-                    class="admin-touch-input flex-1 min-w-0 h-9 px-1.5 border border-teal-300 rounded-lg text-center font-bold font-mono text-xs bg-white focus:border-teal-600 outline-none" 
+                    class="admin-touch-input flex-1 min-w-0 h-11 min-h-[44px] px-1.5 border border-teal-300 rounded-lg text-center font-bold font-mono text-xs bg-white focus:border-teal-600 outline-none" 
                   />
-                  <button type="button" onclick="changeAdminStockQty('${product.id}', 10)" class="w-9 h-9 min-h-[36px] rounded-lg bg-white border border-teal-200 text-teal-800 font-bold active:scale-90 transition flex items-center justify-center text-xs shadow-2xs cursor-pointer" aria-label="১০ বাড়ান">+10</button>
+                  <button type="button" onclick="changeAdminStockQty('${product.id}', 10)" class="w-11 h-11 min-h-[44px] rounded-lg bg-white border border-teal-200 text-teal-800 font-bold active:scale-90 transition flex items-center justify-center text-xs shadow-2xs cursor-pointer" aria-label="১০ বাড়ান">+10</button>
                   <button 
                     onclick="saveAdminStock('${product.id}', true)"
-                    class="px-3 h-9 min-h-[36px] bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold transition shadow-2xs flex items-center justify-center cursor-pointer">
+                    class="px-3 h-11 min-h-[44px] bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold transition shadow-2xs flex items-center justify-center cursor-pointer">
                     সেভ
                   </button>
                 </div>
@@ -2710,12 +2837,12 @@ function renderAdminProductsTable() {
                     inputmode="numeric"
                     id="admin-discount-mob-${product.id}"
                     value="${product.discountPercent || 0}" 
-                    class="admin-touch-input flex-1 min-w-0 h-9 px-2 border border-amber-300 rounded-lg text-center font-bold font-mono text-xs bg-white focus:border-amber-600 outline-none" 
+                    class="admin-touch-input flex-1 min-w-0 h-11 min-h-[44px] px-2 border border-amber-300 rounded-lg text-center font-bold font-mono text-xs bg-white focus:border-amber-600 outline-none" 
                   />
                   <span class="text-amber-800 font-bold text-xs">%</span>
                   <button 
                     onclick="saveAdminDiscount('${product.id}', true)"
-                    class="px-3 h-9 min-h-[36px] bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition shadow-2xs flex items-center justify-center cursor-pointer">
+                    class="px-3 h-11 min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition shadow-2xs flex items-center justify-center cursor-pointer">
                     সেভ
                   </button>
                 </div>
@@ -2746,9 +2873,9 @@ function renderAdminProductsTable() {
     if (pageProducts.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="6" class="p-8 text-center text-slate-400">
+          <td colspan="6" class="p-8 text-center text-slate-600">
             <div class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center mx-auto mb-2">
-              <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             </div>
             <div>কোনো ওষুধ খুঁজে পাওয়া যায়নি। অনুসন্ধান পরিবর্তন করে পুনরায় চেষ্টা করুন।</div>
           </td>
@@ -2763,7 +2890,7 @@ function renderAdminProductsTable() {
                 ${product.imageUrl && sanitizeUrl(product.imageUrl) ? `<img src="${sanitizeUrl(product.imageUrl)}" class="w-8 h-8 object-cover rounded border border-slate-200 flex-shrink-0" onerror="this.style.display='none'" />` : ''}
                 <div>
                   <div class="text-slate-900 font-bold">${escapeHtml(product.brandName)}</div>
-                  <div class="text-[11px] text-slate-400 font-normal">${escapeHtml(product.genericName)} • <span class="text-teal-700 font-medium">${escapeHtml(product.manufacturer)}</span></div>
+                  <div class="text-[11px] text-slate-600 font-normal">${escapeHtml(product.genericName)} | <span class="text-teal-700 font-medium">${escapeHtml(product.manufacturer)}</span></div>
                 </div>
               </div>
             </td>
@@ -2773,7 +2900,7 @@ function renderAdminProductsTable() {
             </td>
             <td class="p-3 font-mono">
               <div class="text-slate-800 font-bold">৳${product.pricePerPiece} / পিস</div>
-              <div class="text-[11px] text-slate-400">৳${product.pricePerStrip} / পাতা (${product.piecesPerStrip}টি)</div>
+              <div class="text-[11px] text-slate-600">৳${product.pricePerStrip} / পাতা (${product.piecesPerStrip}টি)</div>
             </td>
             <td class="p-3">
               <div class="flex items-center gap-1.5">
@@ -3211,12 +3338,12 @@ function renderAdminOrdersTable() {
 
   if (STATE.orders.length === 0) {
     container.innerHTML = `
-      <div class="text-center py-16 text-slate-400 bg-slate-50/60 rounded-3xl border border-dashed border-slate-200">
-        <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-          <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+      <div class="text-center py-16 text-slate-600 bg-slate-50/60 rounded-3xl border border-dashed border-slate-200">
+        <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-8 h-8 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
         </div>
         <h4 class="text-base font-bold text-slate-700">এখনও কোনো অর্ডার পাওয়া যায়নি</h4>
-        <p class="text-xs text-slate-400 mt-1">কাস্টমাররা অর্ডার করলে তা স্বয়ংক্রিয়ভাবে এই তালিকায় যুক্ত হবে।</p>
+        <p class="text-xs text-slate-500 mt-1">কাস্টমাররা অর্ডার করলে তা স্বয়ংক্রিয়ভাবে এই তালিকায় যুক্ত হবে।</p>
       </div>
     `;
     return;
@@ -3234,21 +3361,21 @@ function renderAdminOrdersTable() {
     if (st === "confirmed") {
       statusBadgeHtml = `
         <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5 shadow-2xs">
-          <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+          <svg class="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
           <span>অর্ডার কনফার্ম / প্রস্তুত (Confirmed)</span>
         </span>
       `;
     } else if (st === "cancelled") {
       statusBadgeHtml = `
         <span class="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1.5 shadow-2xs">
-          <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+          <svg class="w-3.5 h-3.5 text-rose-700 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
           <span>অর্ডার বাতিল (Cancelled)</span>
         </span>
       `;
     } else {
       statusBadgeHtml = `
         <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1.5 shadow-2xs">
-          <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <svg class="w-3.5 h-3.5 text-amber-700 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
           <span>অর্ডার গ্রহণ করা হয়েছে (Pending)</span>
         </span>
       `;
@@ -3261,7 +3388,7 @@ function renderAdminOrdersTable() {
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 mb-2.5">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="font-bold text-xs sm:text-sm text-slate-900 font-mono bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">${escapeHtml(order.id)}</span>
-            <span class="text-slate-400 text-[10px] sm:text-[11px]">${escapeHtml(order.createdAt)}</span>
+            <span class="text-slate-600 text-[10px] sm:text-[11px]">${escapeHtml(order.createdAt)}</span>
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
@@ -3281,9 +3408,9 @@ function renderAdminOrdersTable() {
 
         <!-- Customer & Delivery Information Grid -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-xl border border-slate-200/80 mb-3 text-slate-700 text-xs">
-          <div><span class="text-slate-400 block text-[10px] font-bold uppercase">গ্রাহকের নাম ও ফোন</span><strong class="text-slate-900 text-xs">${escapeHtml(order.customerName)}</strong> <span class="font-mono text-slate-600">(${escapeHtml(order.phone)})</span></div>
-          <div><span class="text-slate-400 block text-[10px] font-bold uppercase">ডেলিভারি ঠিকানা ও জেলা</span><span class="font-medium text-slate-800">${escapeHtml(order.address)}, <strong>${escapeHtml(order.district)}</strong></span></div>
-          <div><span class="text-slate-400 block text-[10px] font-bold uppercase">পেমেন্ট মেথড</span><span class="font-mono font-bold uppercase ${order.paymentMethod === 'cod' ? 'text-teal-700' : 'text-pink-600'}">${escapeHtml(order.paymentMethod)}</span> ${order.onlineTrxId ? `<span class="bg-pink-100 text-pink-800 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold">Trx: ${escapeHtml(order.onlineTrxId)}</span>` : ""} ${order.onlineSenderNumber ? `<span class="bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold">প্রেরক: ${escapeHtml(order.onlineSenderNumber)}</span>` : ""}</div>
+          <div><span class="text-slate-600 block text-[10px] font-bold uppercase">গ্রাহকের নাম ও ফোন</span><strong class="text-slate-900 text-xs">${escapeHtml(order.customerName)}</strong> <span class="font-mono text-slate-600">(${escapeHtml(order.phone)})</span></div>
+          <div><span class="text-slate-600 block text-[10px] font-bold uppercase">ডেলিভারি ঠিকানা ও এলাকা</span><span class="font-medium text-slate-800">${escapeHtml(order.address)}, <strong>${escapeHtml(order.district)}</strong></span></div>
+          <div><span class="text-slate-600 block text-[10px] font-bold uppercase">পেমেন্ট মেথড</span><span class="font-mono font-bold uppercase ${order.paymentMethod === 'cod' ? 'text-teal-700' : 'text-pink-600'}">${escapeHtml(order.paymentMethod)}</span> ${order.onlineTrxId ? `<span class="bg-pink-100 text-pink-800 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold">Trx: ${escapeHtml(order.onlineTrxId)}</span>` : ""} ${order.onlineSenderNumber ? `<span class="bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold">প্রেরক: ${escapeHtml(order.onlineSenderNumber)}</span>` : ""}</div>
         </div>
 
         <!-- Ordered Medicines List -->
@@ -3461,7 +3588,7 @@ function viewAdminPrescription(orderId) {
   const dlBtn = document.getElementById("adminPrescriptionDownloadBtn");
 
   if (title) title.innerText = `প্রেসক্রিপশন: ${order.customerName}`;
-  if (subtitle) subtitle.innerText = `অর্ডার নম্বর: ${order.id} • ফোন: ${order.phone} • ঠিকানা: ${order.address}, ${order.district}`;
+  if (subtitle) subtitle.innerText = `অর্ডার নম্বর: ${order.id} | ফোন: ${order.phone} | ঠিকানা: ${order.address}, ${order.district}`;
 
   const isPdf = order.prescriptionData.startsWith("data:application/pdf") || 
                 (order.prescriptionName && order.prescriptionName.toLowerCase().endsWith(".pdf"));
@@ -3522,8 +3649,8 @@ function printPrescription() {
         </style>
       </head>
       <body>
-        <h2>নিউ কচি ড্রাগস্ সেন্টার • ঈশ্বরদী, পাবনা</h2>
-        <p>মোবাইল ও হোয়াটসঅ্যাপ: 01712-290294 • পোস্ট অফিস মোড়, হাসপাতাল রোড</p>
+        <h2>নিউ কচি ড্রাগস্ সেন্টার | ঈশ্বরদী, পাবনা</h2>
+        <p>মোবাইল ও হোয়াটসঅ্যাপ: 01712-290294 | পোস্ট অফিস মোড়, হাসপাতাল রোড</p>
         <img src="${img.src}" onload="window.print();window.close();" />
       </body>
     </html>
@@ -3760,18 +3887,24 @@ function initFirebaseRealtimeSync() {
 
 function updateFirebaseUIStatus() {
   const badge = document.getElementById("firebaseStatusBadge");
-  const dot = document.getElementById("firebaseStatusDot");
+  const icon = document.getElementById("firebaseStatusIcon");
   const text = document.getElementById("firebaseStatusText");
   const isConnected = window.CLOUDFLARE_D1_STATE && window.CLOUDFLARE_D1_STATE.isConnected;
 
-  if (badge && dot && text) {
+  if (badge && text) {
     if (isConnected) {
       badge.className = "text-[10px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 bg-emerald-50 text-emerald-800 border-emerald-200 shadow-2xs";
-      dot.className = "w-2 h-2 rounded-full bg-emerald-500";
+      if (icon) {
+        icon.setAttribute("class", "w-3.5 h-3.5 text-emerald-600 flex-shrink-0");
+        icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>`;
+      }
       text.innerText = "Cloudflare D1 সংযুক্ত (Live)";
     } else {
       badge.className = "text-[10px] font-bold px-2.5 py-1 rounded-full border flex items-center gap-1.5 bg-amber-50 text-amber-800 border-amber-200";
-      dot.className = "w-2 h-2 rounded-full bg-amber-500";
+      if (icon) {
+        icon.setAttribute("class", "w-3.5 h-3.5 text-amber-600 flex-shrink-0");
+        icon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>`;
+      }
       text.innerText = "লোকাল মোড (Offline)";
     }
   }
@@ -3822,12 +3955,6 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
   console.log('PWA install prompt ready and stored');
-
-  // Highlight or update install buttons
-  document.querySelectorAll('.pwa-install-btn, #footerInstallAppBtn, #mobileDockInstallBtn').forEach(btn => {
-    btn.classList.add('animate-pulse');
-    setTimeout(() => btn.classList.remove('animate-pulse'), 2500);
-  });
 });
 
 window.addEventListener('appinstalled', () => {
